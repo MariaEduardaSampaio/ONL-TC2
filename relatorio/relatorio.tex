@@ -1,0 +1,261 @@
+\documentclass[12pt,a4paper]{article}
+
+% Pacotes essenciais
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[portuguese]{babel}
+\usepackage{amsmath,amsfonts,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage[a4paper,margin=2cm]{geometry}
+
+\graphicspath{{figuras/}}
+
+% Título e cabeçalho
+\title{{\footnotesize Universidade Federal de Minas Gerais\\Escola de Engenharia\\ELE077 Otimização Não Linear\\} \vspace{5mm} Trabalho Computacional II\\{\large Otimização Restrita}}
+
+% Autores do trabalho
+\author{Nome Completo 1 \and Nome Completo 2}
+\date{\today}
+
+\begin{document}
+
+\maketitle
+
+% =============================================================================
+\section{Metodologia}
+% =============================================================================
+
+Os problemas foram resolvidos com os métodos de otimização restrita da
+biblioteca \texttt{otimo.py} disponibilizada na disciplina. Todas as
+restrições foram escritas na forma $g_i(\mathbf{x}) \le 0$ e
+$h_j(\mathbf{x}) = 0$. Em cada iteração $k$ o problema restrito é
+transformado em um problema irrestrito, resolvido a partir de
+$\mathbf{x}_k$, e o parâmetro de penalidade $u_k$ é atualizado.
+
+\begin{itemize}
+  \item \textbf{Penalidade Interior (barreira):}
+    $F(\mathbf{x}, u) = f(\mathbf{x}) - u \sum_i \dfrac{1}{g_i(\mathbf{x})}$,
+    com $u_{k+1} = \alpha u_k$, $0 < \alpha < 1$. Exige ponto inicial
+    factível e não trata restrições de igualdade.
+  \item \textbf{Penalidade Exterior:}
+    $F(\mathbf{x}, u) = f(\mathbf{x}) + u \sum_i \max[0, g_i(\mathbf{x})]^2
+    + u \sum_j h_j(\mathbf{x})^2$, com $u_{k+1} = \alpha u_k$, $\alpha > 1$.
+  \item \textbf{Lagrangeano Aumentado:}
+    $F(\mathbf{x}, u, \boldsymbol{\mu}, \boldsymbol{\lambda}) = f(\mathbf{x})
+    + \sum_i \mu_i g_i(\mathbf{x}) + u \sum_i \max[0, g_i(\mathbf{x})]^2
+    + \sum_j \lambda_j h_j(\mathbf{x}) + u \sum_j h_j(\mathbf{x})^2$,
+    com $\mu_i \leftarrow \mu_i + u \max[g_i(\mathbf{x}), -\mu_i/u]$,
+    $\lambda_j \leftarrow \lambda_j + u\, h_j(\mathbf{x})$ e
+    $u_{k+1} = \alpha u_k$.
+\end{itemize}
+
+O subproblema irrestrito foi resolvido pelo método Simplex de Nelder-Mead
+da mesma biblioteca (reflexão 1, contração 0{,}5, expansão 2,
+encolhimento 0{,}5 e precisão $10^{-8}$).
+% TODO: justificar a escolha do Nelder-Mead (não usa derivadas; a função
+% penalizada tem derivada segunda descontínua em g_i = 0 e fica
+% mal-condicionada quando u cresce ou decresce muito).
+
+Critérios de parada da biblioteca: na Penalidade Interior,
+$\|\mathbf{x}_k - \mathbf{x}_{k-1}\| < \varepsilon$; na Penalidade Exterior
+e no Lagrangeano Aumentado, $\|\mathbf{x}_k - \mathbf{x}_{k-4}\| <
+\varepsilon$. Em todos os casos foi usado $\varepsilon = 10^{-5}$ e limite
+de $10^5$ avaliações da função penalizada.
+
+Na Penalidade Interior, a função-objetivo passada ao método vale
+$+\infty$ fora da região factível. Sem isso, o Nelder-Mead aceitava pontos
+além da barreira (onde $-u/g_i > 0$ troca de sinal) e o método parava já
+na primeira iteração.
+
+% =============================================================================
+\section{Questão 1: treliça de três barras}
+% =============================================================================
+
+\subsection{Formulação}
+
+Com $P = 20$ e $x_1 = A_1$, $x_2 = A_2$:
+\begin{align*}
+  \min\ & f(\mathbf{x}) = 2\sqrt{2}\,x_1 + x_2 \\
+  \text{s.a.}\ & g_1(\mathbf{x}) = P\,\frac{x_2 + \sqrt{2}x_1}{\sqrt{2}x_1^2 + 2x_1x_2} - 20 \le 0 \\
+  & g_2(\mathbf{x}) = \frac{P}{x_1 + \sqrt{2}x_2} - 20 \le 0 \\
+  & g_3(\mathbf{x}) = -P\,\frac{x_2}{\sqrt{2}x_1^2 + 2x_1x_2} + 5 \le 0 \\
+  & g_4 = 0{,}1 - x_1 \le 0,\quad g_5 = x_1 - 5 \le 0,\quad
+    g_6 = 0{,}1 - x_2 \le 0,\quad g_7 = x_2 - 5 \le 0
+\end{align*}
+O ponto inicial sugerido, $\mathbf{x}_0 = (1, 3)$, é factível
+($g_1 = -8{,}09$, $g_2 = -16{,}19$, $g_3 = -3{,}09$), o que permite
+usá-lo também na Penalidade Interior.
+
+\subsection{Configuração}
+
+\begin{table}[h]
+\centering
+\caption{Configuração dos métodos na Questão 1.}
+\label{tab:q1-config}
+\begin{tabular}{lccc}
+\toprule
+ & Pen. Interior & Pen. Exterior & Lagr. Aumentado \\
+\midrule
+Ponto inicial $\mathbf{x}_0$ & $(1, 3)$ & $(1, 3)$ & $(1, 3)$ \\
+Penalidade inicial $u_0$ & 1 & 1 & 1 \\
+Fator de atualização $\alpha$ & 0{,}5 & 1{,}5 & 1{,}2 \\
+Multiplicadores iniciais & -- & -- & $\boldsymbol{\mu}_0 = \mathbf{0}$ \\
+Precisão $\varepsilon$ & $10^{-5}$ & $10^{-5}$ & $10^{-5}$ \\
+Método irrestrito & Nelder-Mead & Nelder-Mead & Nelder-Mead \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Resultados}
+
+\begin{table}[h]
+\centering
+\caption{Resultados da Questão 1. Iterações = número de subproblemas
+irrestritos resolvidos; avaliações = avaliações da função penalizada.}
+\label{tab:q1-resultados}
+% Valores copiados da saída do script. Atualize com a execução final no seu
+% computador: no Nelder-Mead, versões diferentes do numpy mudam as últimas casas.
+
+\begin{tabular}{lcccccc}
+\toprule
+Método & $x_1$ & $x_2$ & $f(\mathbf{x})$ & $\max_i g_i(\mathbf{x})$ & Iterações & Avaliações \\
+\midrule
+Pen. Interior    & 0{,}788659 & 0{,}408325 & 2{,}638990 & $-2{,}4\times10^{-4}$ & 28 & 4127 \\
+Pen. Exterior    & 0{,}788653 & 0{,}408308 & 2{,}638955 & $+3{,}0\times10^{-5}$ & 20 & 2672 \\
+Lagr. Aumentado  & 0{,}788675 & 0{,}408248 & 2{,}638958 & $+4{,}5\times10^{-6}$ & 12 & 1756 \\
+\midrule
+Referência (KKT) & 0{,}788675 & 0{,}408248 & 2{,}638958 & 0 & -- & -- \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% Referência: no ótimo apenas g1 está ativa. Resolvendo as condições de KKT
+% com g1 = 0 obtém-se x* = ((3+sqrt(3))/6, 1/sqrt(6)), f* = 2,638958 e
+% multiplicador mu1 = 0,1319 > 0 (verificado numericamente).
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=\textwidth]{q1_trajetorias.pdf}
+\caption{Região factível (cinza), curvas de nível de $f$, fronteiras das
+restrições (1b)--(1d) e sequência $\mathbf{x}_k$ gerada por cada método.
+À direita, detalhe próximo ao ótimo.}
+\label{fig:q1-trajetorias}
+\end{figure}
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=\textwidth]{q1_convergencia.pdf}
+\caption{Evolução de $f(\mathbf{x}_k)$ e de $\max_i g_i(\mathbf{x}_k)$
+(escala simétrica logarítmica). Valores negativos indicam pontos
+factíveis.}
+\label{fig:q1-convergencia}
+\end{figure}
+
+\subsection{Discussão}
+
+% TODO: escrever a discussão. Pontos observados nos resultados:
+% - Os três métodos chegam ao mesmo ótimo, com apenas g1 (1b) ativa.
+% - A Penalidade Interior aproxima o ótimo por dentro da região factível
+%   (max g < 0) e a Exterior e o LA por fora (max g > 0), como na teoria.
+% - A Penalidade Interior precisou de mais iterações: com a barreira 1/g, a
+%   distância ao ótimo cai lentamente com u (ver exemplo dos slides,
+%   x* = 3 + sqrt(u)).
+% - O LA convergiu em menos iterações, com menor violação e maior precisão,
+%   porque não precisa levar u ao infinito: os multiplicadores fazem a
+%   correção.
+% - Comentar a trajetória da Figura 1 (PE e LA "saltam" para perto do ótimo
+%   já na primeira iteração; PI desce ao longo da fronteira de (1b)).
+
+% =============================================================================
+\section{Questão 2: despacho econômico}
+% =============================================================================
+
+\subsection{Formulação}
+
+Com $\mathbf{P} = (P_1, P_2, P_3)$ em MW e
+$PL(\mathbf{P}) = \mathbf{P}^\top B\, \mathbf{P}$:
+\begin{align*}
+  \min\ & f(\mathbf{P}) = \sum_{i=1}^{3} C_i(P_i) \\
+  \text{s.a.}\ & h(\mathbf{P}) = P_1 + P_2 + P_3 - 850 - PL(\mathbf{P}) = 0 \\
+  & 150 - P_1 \le 0,\quad P_1 - 600 \le 0 \\
+  & 100 - P_2 \le 0,\quad P_2 - 400 \le 0 \\
+  & \phantom{1}50 - P_3 \le 0,\quad P_3 - 200 \le 0
+\end{align*}
+Por haver uma restrição de igualdade, a Penalidade Interior não se aplica.
+
+\subsection{Configuração}
+
+O enunciado não sugere ponto inicial. Foi usado o centro dos limites,
+$\mathbf{P}_0 = (375, 250, 125)$~MW, que é infactível
+($P_1 + P_2 + P_3 = 750$~MW, abaixo da demanda).
+
+\begin{table}[h]
+\centering
+\caption{Configuração dos métodos na Questão 2.}
+\label{tab:q2-config}
+\begin{tabular}{lcc}
+\toprule
+ & Pen. Exterior & Lagr. Aumentado \\
+\midrule
+Ponto inicial $\mathbf{P}_0$ (MW) & $(375, 250, 125)$ & $(375, 250, 125)$ \\
+Penalidade inicial $u_0$ & 1 & 1 \\
+Fator de atualização $\alpha$ & 1{,}5 & 1{,}2 \\
+Multiplicadores iniciais & -- & $\lambda_0 = 0$, $\boldsymbol{\mu}_0 = \mathbf{0}$ \\
+Precisão $\varepsilon$ (MW) & $10^{-5}$ & $10^{-5}$ \\
+Método irrestrito & Nelder-Mead & Nelder-Mead \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Resultados}
+
+\begin{table}[h]
+\centering
+\caption{Resultados da Questão 2 (potências e perdas em MW, custo em R\$/h).}
+\label{tab:q2-resultados}
+% Valores copiados da saída do script. Atualize com a execução final no seu
+% computador: no Nelder-Mead, versões diferentes do numpy mudam as últimas casas.
+
+\small
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lcccccccc}
+\toprule
+Método & $P_1$ & $P_2$ & $P_3$ & $PL$ & Custo & $|h(\mathbf{P})|$ & Iter. & Aval. \\
+\midrule
+Pen. Exterior   & 294{,}8515 & 399{,}3134 & 175{,}5655 & 19{,}7304 & 75542{,}93 & $1{,}2\times10^{-6}$ & 45 & 10022 \\
+Lagr. Aumentado & 294{,}8498 & 399{,}3147 & 175{,}5658 & 19{,}7304 & 75542{,}93 & $6{,}2\times10^{-7}$ & 24 & 4482 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=\textwidth]{q2_convergencia.pdf}
+\caption{Evolução do custo de geração e da violação máxima das restrições
+ao longo das iterações.}
+\label{fig:q2-convergencia}
+\end{figure}
+
+\subsection{Discussão}
+
+% TODO: escrever a discussão. Pontos observados nos resultados:
+% - Os dois métodos chegam à mesma distribuição de geração (diferença da
+%   ordem de 0,002 MW) e ao mesmo custo, 75542,93 R$/h.
+% - A geração total é 869,73 MW = 850 MW de demanda + 19,73 MW de perdas.
+% - Nenhum limite de geração fica ativo (P2 = 399,31 MW, próximo mas abaixo
+%   de 400 MW); só o balanço de potência (2b) está ativo.
+% - Interpretação: as unidades 1 e 3 têm custo incremental menor no início;
+%   a unidade 2 tem o menor coeficiente quadrático e por isso assume mais carga.
+% - O LA precisou de cerca de metade das iterações e avaliações da PE e
+%   atingiu violação menor (Figura 3): a violação cai mais rápido porque o
+%   multiplicador lambda corrige o balanço sem precisar de u muito grande.
+% - Na PE, a violação cai na proporção de 1/u (reta no gráfico em escala log).
+
+% =============================================================================
+\section{Conclusão}
+% =============================================================================
+
+% TODO
+
+\end{document}
