@@ -2,9 +2,7 @@
 TC2 - ELE077 Otimização Não Linear
 Questão 2: Despacho econômico com perdas de transmissão (3 geradores).
 
-Métodos: Penalidade Exterior e Lagrangeano Aumentado, da biblioteca otimo.py
-da disciplina. O subproblema irrestrito de cada iteração é resolvido pelo
-Simplex de Nelder-Mead (também da otimo.py).
+Métodos: Penalidade Exterior e Lagrangeano Aumentado, da biblioteca otimo.py da disciplina. O subproblema irrestrito de cada iteração é resolvido pelo Simplex de Nelder-Mead (também da otimo.py).
 """
 from pathlib import Path
 
@@ -13,54 +11,57 @@ import matplotlib.pyplot as plt
 
 from otimo import PenalidadeExterior, LagrangeanoAumentado, NelderMeadSimplex
 
-# ----------------------------------------------------------------------------
 # Problema
-# ----------------------------------------------------------------------------
-DEMANDA = 850.0                                  # MW
-A = np.array([0.15, 0.10, 0.25])                 # C_i = A_i P_i^2 + B_i P_i + C_i
+## MW
+DEMANDA = 850.0
+# C_i = A_i P_i^2 + B_i P_i + C_i
+A = np.array([0.15, 0.10, 0.25])
 B = np.array([38.0, 46.0, 40.0])
 C = np.array([756.0, 451.0, 1049.0])
-PMIN = np.array([150.0, 100.0, 50.0])            # (2c)-(2e)
+
+# (2c)-(2e)
+PMIN = np.array([150.0, 100.0, 50.0])
 PMAX = np.array([600.0, 400.0, 200.0])
-BPERDAS = np.array([[0.000049, 0.000014, 0.000015],   # eq. (4)
+
+# eq. (4)
+BPERDAS = np.array([[0.000049, 0.000014, 0.000015],
                     [0.000014, 0.000045, 0.000016],
                     [0.000015, 0.000016, 0.000039]])
-X0 = (PMIN + PMAX)/2  # ponto inicial: centro dos limites (375, 250, 125)
 
+# ponto inicial: centro dos limites (375, 250, 125)
+X0 = (PMIN + PMAX)/2
 
 def custo(p):
-    """Custo total de geração em R$/h, eq. (2a)."""
+    """Custo total de geração em R$/h (2a)"""
     p = np.asarray(p)
     return np.sum(A*p**2 + B*p + C)
 
 
 def perdas(p):
-    """Perdas de transmissão PL em MW, eq. (3)."""
+    """Perdas de transmissão PL em MW (3)"""
     p = np.asarray(p)
     return p @ BPERDAS @ p
 
 
 def h(p):
-    """Balanço de potência, eq. (2b), na forma h(p) = 0."""
+    """Balanço de potência (2b) na forma h(p) = 0."""
     return np.sum(p) - DEMANDA - perdas(p)
 
 
 restricoes = [h]
 tipos = ['=']
-for i in range(3):  # limites na forma g(p) <= 0
+for i in range(3):
     restricoes += [lambda p, i=i: PMIN[i] - p[i], lambda p, i=i: p[i] - PMAX[i]]
     tipos += ['<', '<']
 
 
 def violacao(p):
-    """Maior violação entre todas as restrições (0 se factível)."""
+    """Maior violação entre todas as restrições"""
     return max([abs(h(p))] + [max(0., g(p)) for g in restricoes[1:]])
 
 
-# ----------------------------------------------------------------------------
 # Configuração dos métodos
-# ----------------------------------------------------------------------------
-PRECISAO = 1e-5      # critério de parada do método restrito (MW)
+PRECISAO = 1e-5
 MAXAVAL = 100000
 
 
@@ -77,9 +78,7 @@ metodos = {
         dict(penalidade=1.0, aceleracao=1.2)),
 }
 
-# ----------------------------------------------------------------------------
 # Execução
-# ----------------------------------------------------------------------------
 solucoes = {}
 print(f"{'Método':24s} {'P1':>9s} {'P2':>9s} {'P3':>9s} {'PL':>8s} "
       f"{'custo':>12s} {'|h(P)|':>9s} {'iter':>5s} {'aval':>6s}")
@@ -93,9 +92,7 @@ for nome, (metodo, parametros) in metodos.items():
           f"{perdas(p):8.4f} {custo(p):12.4f} {abs(h(p)):9.2e} "
           f"{len(s.xhist)-1:5d} {s.aval:6d}")
 
-# ----------------------------------------------------------------------------
 # Figuras
-# ----------------------------------------------------------------------------
 pasta = Path(__file__).parent / 'relatorio' / 'figuras'
 pasta.mkdir(parents=True, exist_ok=True)
 estilos = {'Penalidade Exterior': dict(marker='s', color='C1', mfc='none', ms=7),
@@ -117,5 +114,3 @@ eixos[0].legend(fontsize=8)
 fig.tight_layout()
 fig.savefig(pasta / 'q2_convergencia.pdf')
 plt.close(fig)
-
-print(f"\nFiguras salvas em {pasta}")

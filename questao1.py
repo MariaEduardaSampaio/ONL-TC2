@@ -2,9 +2,7 @@
 TC2 - ELE077 Otimização Não Linear
 Questão 1: Treliça de três barras (P = 20).
 
-Métodos: Penalidade Interior, Penalidade Exterior e Lagrangeano Aumentado,
-todos da biblioteca otimo.py da disciplina. O subproblema irrestrito de cada
-iteração é resolvido pelo Simplex de Nelder-Mead (também da otimo.py).
+Métodos: Penalidade Interior, Penalidade Exterior e Lagrangeano Aumentado, todos da biblioteca otimo.py da disciplina. O subproblema irrestrito de cada iteração é resolvido pelo Simplex de Nelder-Mead (também da otimo.py).
 """
 from pathlib import Path
 
@@ -14,16 +12,14 @@ import matplotlib.pyplot as plt
 from otimo import (PenalidadeInterior, PenalidadeExterior,
                    LagrangeanoAumentado, NelderMeadSimplex)
 
-# ----------------------------------------------------------------------------
 # Problema
-# ----------------------------------------------------------------------------
 P = 20.0
 S2 = np.sqrt(2)
-X0 = [1.0, 3.0]  # ponto inicial sugerido (factível)
+X0 = [1.0, 3.0]  # ponto inicial factível sugerido
 
 
 def f(x):
-    """Peso da treliça, eq. (1a)."""
+    """Peso da treliça (1a)"""
     return 2*S2*x[0] + x[1]
 
 
@@ -31,7 +27,7 @@ def den(x):
     return S2*x[0]**2 + 2*x[0]*x[1]
 
 
-# Todas as restrições escritas na forma g(x) <= 0
+# Restrições escritas na forma g(x) <= 0
 restricoes = [
     lambda x: P*(x[1] + S2*x[0])/den(x) - 20,  # (1b) estresse máx. barra 1
     lambda x: P/(x[0] + S2*x[1]) - 20,         # (1c) estresse máx. barra 2
@@ -45,20 +41,18 @@ tipos = ['<'] * len(restricoes)
 
 
 def gmax(x):
-    """Maior valor de g_i(x): > 0 indica violação."""
+    """Maior valor de g_i(x) (valor maior que 0 indica violação)"""
     return max(g(x) for g in restricoes)
 
 
 def f_barreira(x):
-    """Objetivo usado na Penalidade Interior: vale +inf fora da região
-    factível, para que o Nelder-Mead não aceite pontos além da barreira."""
+    """Objetivo - Penalidade Interior"""
     return np.inf if gmax(x) >= 0 else f(x)
 
 
-# ----------------------------------------------------------------------------
 # Configuração dos métodos
-# ----------------------------------------------------------------------------
-PRECISAO = 1e-5      # critério de parada do método restrito
+## critério de parada do método restrito
+PRECISAO = 1e-5      
 MAXAVAL = 100000
 
 
@@ -78,9 +72,7 @@ metodos = {
         dict(penalidade=1.0, aceleracao=1.2)),
 }
 
-# ----------------------------------------------------------------------------
 # Execução
-# ----------------------------------------------------------------------------
 solucoes = {}
 print(f"{'Método':24s} {'x1':>10s} {'x2':>10s} {'f(x)':>10s} "
       f"{'max g(x)':>10s} {'iter':>5s} {'aval':>6s}")
@@ -92,9 +84,7 @@ for nome, (metodo, objetivo, parametros) in metodos.items():
     print(f"{nome:24s} {s.x[0]:10.6f} {s.x[1]:10.6f} {f(s.x):10.6f} "
           f"{gmax(s.x):10.2e} {len(s.xhist)-1:5d} {s.aval:6d}")
 
-# ----------------------------------------------------------------------------
 # Figuras
-# ----------------------------------------------------------------------------
 pasta = Path(__file__).parent / 'relatorio' / 'figuras'
 pasta.mkdir(parents=True, exist_ok=True)
 estilos = {'Penalidade Interior': dict(marker='o', color='C0', ms=4),
@@ -153,5 +143,3 @@ eixos[0].legend(fontsize=8)
 fig.tight_layout()
 fig.savefig(pasta / 'q1_convergencia.pdf')
 plt.close(fig)
-
-print(f"\nFiguras salvas em {pasta}")
