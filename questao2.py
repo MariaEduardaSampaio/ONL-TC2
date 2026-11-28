@@ -82,6 +82,7 @@ metodos = {
 solucoes = {}
 print(f"{'Método':24s} {'P1':>9s} {'P2':>9s} {'P3':>9s} {'PL':>8s} "
       f"{'custo':>12s} {'|h(P)|':>9s} {'iter':>5s} {'aval':>6s}")
+
 for nome, (metodo, parametros) in metodos.items():
     s = metodo.resolva(custo, X0, restricoes, tipos, irrestrito(),
                        **parametros)
@@ -99,18 +100,24 @@ estilos = {'Penalidade Exterior': dict(marker='s', color='C1', mfc='none', ms=7)
            'Lagrangeano Aumentado': dict(marker='^', color='C2', ms=4)}
 
 fig, eixos = plt.subplots(1, 2, figsize=(11, 4))
+
 for nome, s in solucoes.items():
     k = np.arange(len(s.xhist))
     eixos[0].plot(k, [custo(p) for p in s.xhist], **estilos[nome],
                   label=nome)
     eixos[1].semilogy(k, [violacao(p) for p in s.xhist], **estilos[nome],
                       label=nome)
+    
 eixos[0].set_ylabel(r'Custo $f(\mathbf{P}_k)$ (R\$/h)')
 eixos[1].set_ylabel(r'Violação máxima das restrições (MW)')
+
 for ax in eixos:
     ax.set_xlabel('Iteração $k$')
     ax.grid(alpha=0.3)
+
 eixos[0].legend(fontsize=8)
+
 fig.tight_layout()
 fig.savefig(pasta / 'q2_convergencia.pdf')
+
 plt.close(fig)
