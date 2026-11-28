@@ -1,3 +1,10 @@
+
+
+
+
+
+
+
 \documentclass[12pt,a4paper]{article}
 
 % Pacotes essenciais
@@ -7,92 +14,189 @@
 \usepackage{amsmath,amsfonts,amssymb}
 \usepackage{graphicx}
 \usepackage{booktabs}
+\usepackage{url}
 \usepackage[a4paper,margin=2cm]{geometry}
 
 \graphicspath{{figuras/}}
+
+% Permite que figuras e tabelas dividam a página com o texto
+\renewcommand{\topfraction}{0.9}
+\renewcommand{\bottomfraction}{0.8}
+\renewcommand{\textfraction}{0.1}
+\renewcommand{\floatpagefraction}{0.8}
 
 % Título e cabeçalho
 \title{{\footnotesize Universidade Federal de Minas Gerais\\Escola de Engenharia\\ELE077 Otimização Não Linear\\} \vspace{5mm} Trabalho Computacional II\\{\large Otimização Restrita}}
 
 % Autores do trabalho
-\author{Nome Completo 1 \and Nome Completo 2}
+\author{Gustavo Lima Mota \and Maria Eduarda Sampaio}
 \date{\today}
 
 \begin{document}
 
 \maketitle
 
-% =============================================================================
-\section{Metodologia}
-% =============================================================================
-
-Os problemas foram resolvidos com os métodos de otimização restrita da
-biblioteca \texttt{otimo.py} disponibilizada na disciplina. Todas as
-restrições foram escritas na forma $g_i(\mathbf{x}) \le 0$ e
-$h_j(\mathbf{x}) = 0$. Em cada iteração $k$ o problema restrito é
-transformado em um problema irrestrito, resolvido a partir de
-$\mathbf{x}_k$, e o parâmetro de penalidade $u_k$ é atualizado.
-
-\begin{itemize}
-  \item \textbf{Penalidade Interior (barreira):}
-    $F(\mathbf{x}, u) = f(\mathbf{x}) - u \sum_i \dfrac{1}{g_i(\mathbf{x})}$,
-    com $u_{k+1} = \alpha u_k$, $0 < \alpha < 1$. Exige ponto inicial
-    factível e não trata restrições de igualdade.
-  \item \textbf{Penalidade Exterior:}
-    $F(\mathbf{x}, u) = f(\mathbf{x}) + u \sum_i \max[0, g_i(\mathbf{x})]^2
-    + u \sum_j h_j(\mathbf{x})^2$, com $u_{k+1} = \alpha u_k$, $\alpha > 1$.
-  \item \textbf{Lagrangeano Aumentado:}
-    $F(\mathbf{x}, u, \boldsymbol{\mu}, \boldsymbol{\lambda}) = f(\mathbf{x})
-    + \sum_i \mu_i g_i(\mathbf{x}) + u \sum_i \max[0, g_i(\mathbf{x})]^2
-    + \sum_j \lambda_j h_j(\mathbf{x}) + u \sum_j h_j(\mathbf{x})^2$,
-    com $\mu_i \leftarrow \mu_i + u \max[g_i(\mathbf{x}), -\mu_i/u]$,
-    $\lambda_j \leftarrow \lambda_j + u\, h_j(\mathbf{x})$ e
-    $u_{k+1} = \alpha u_k$.
-\end{itemize}
-
-O subproblema irrestrito foi resolvido pelo método Simplex de Nelder-Mead
-da mesma biblioteca (reflexão 1, contração 0{,}5, expansão 2,
-encolhimento 0{,}5 e precisão $10^{-8}$).
-% TODO: justificar a escolha do Nelder-Mead (não usa derivadas; a função
-% penalizada tem derivada segunda descontínua em g_i = 0 e fica
-% mal-condicionada quando u cresce ou decresce muito).
-
-Critérios de parada da biblioteca: na Penalidade Interior,
-$\|\mathbf{x}_k - \mathbf{x}_{k-1}\| < \varepsilon$; na Penalidade Exterior
-e no Lagrangeano Aumentado, $\|\mathbf{x}_k - \mathbf{x}_{k-4}\| <
-\varepsilon$. Em todos os casos foi usado $\varepsilon = 10^{-5}$ e limite
-de $10^5$ avaliações da função penalizada.
-
-Na Penalidade Interior, a função-objetivo passada ao método vale
-$+\infty$ fora da região factível. Sem isso, o Nelder-Mead aceitava pontos
-além da barreira (onde $-u/g_i > 0$ troca de sinal) e o método parava já
-na primeira iteração.
+% As equações (1a)-(4) seguem a numeração do enunciado do trabalho; as
+% equações novas deste relatório começam em (5).
+% IMPORTANTE: compile duas vezes (pdflatex 2x) para as referências
+% cruzadas (??) aparecerem.
+\setcounter{equation}{4}
 
 % =============================================================================
-\section{Questão 1: treliça de três barras}
+\section{Introdução}
+\label{sec:introducao}
+% =============================================================================
+
+Os dois problemas deste trabalho têm a mesma estrutura, embora venham de
+áreas bem diferentes: em ambos, existe uma grandeza que se quer minimizar,
+seja o peso de uma treliça de três barras
+\cite{rao2019,sandgren1988} ou o custo horário de geração de um sistema
+com três usinas \cite{alfarsi2015,marzbani2024}, e, em ambos, a solução mais
+``barata'' é inaceitável na prática, porque quebraria a estrutura ou
+deixaria de atender à demanda de energia. São essas exigências físicas que
+entram no problema como \emph{restrições}, e o conjunto de soluções que
+respeita todas elas é chamado de \emph{região factível}. Para lidar com essas restrições, usamos métodos que trocam o problema restrito por uma sequência de
+problemas sem restrições, nos quais a função-objetivo recebe um termo
+extra que torna caras as soluções que desrespeitam, ou que chegam perto
+demais de desrespeitar, os limites impostos \cite{slidesU4}.
+
+Os três métodos estudados foram usados a partir da biblioteca
+\texttt{otimo.py} \cite{otimo}, feita pelo Prof. André Batista e disponibilizada pelo Prof. Lucas Batista no
+Moodle da disciplina. Como cada um deles depende de um método irrestrito
+para resolver os subproblemas, precisamos escolher qual usar. Optamos
+pelo Nelder-Mead da mesma biblioteca (\texttt{NelderMeadSimplex}, com os
+parâmetros padrão e precisão $10^{-8}$), que não usa derivadas e trabalha
+com $n+1$ pontos de teste. A cada passo, substitui o pior deles por um
+novo ponto, obtido por reflexão, expansão ou contração
+\cite[slides~83--87]{slidesU3}. A escolha segue o critério resumido na
+revisão da disciplina, segundo o qual os métodos quasi-Newton, como o BFGS,
+são indicados para funções diferenciáveis; o Gradiente Conjugado, para
+problemas com muitas variáveis; e o Nelder-Mead, para funções contínuas,
+mas não diferenciáveis \cite[slide~14]{revisao}. As funções penalizadas estão
+mais próximas desse último caso, já que o termo $\max[0, g]^2$ tem derivada
+segunda descontínua sobre a fronteira, a barreira cresce sem limite perto
+dela e ambas ficam \emph{mal condicionadas}, com vales muito estreitos e
+alongados, à medida que $u$ varia \cite[slide~27]{slidesU4}; nessas
+condições, métodos que dependem de gradientes estimados por diferenças
+finitas e de buscas unidimensionais, como os da biblioteca
+\cite{otimo}, ficam mais sujeitos a erros. Além disso, como temos apenas duas ou
+três variáveis, a vantagem do Gradiente Conjugado em problemas de alta
+dimensão não se aplica \cite[slide~76]{slidesU3}. Os códigos estão em
+\texttt{questao1.py} e \texttt{questao2.py}.
+
+% =============================================================================
+\section{Problema 1: treliça de três barras}
+\label{sec:problema1}
 % =============================================================================
 
 \subsection{Formulação}
 
-Com $P = 20$ e $x_1 = A_1$, $x_2 = A_2$:
-\begin{align*}
-  \min\ & f(\mathbf{x}) = 2\sqrt{2}\,x_1 + x_2 \\
-  \text{s.a.}\ & g_1(\mathbf{x}) = P\,\frac{x_2 + \sqrt{2}x_1}{\sqrt{2}x_1^2 + 2x_1x_2} - 20 \le 0 \\
-  & g_2(\mathbf{x}) = \frac{P}{x_1 + \sqrt{2}x_2} - 20 \le 0 \\
-  & g_3(\mathbf{x}) = -P\,\frac{x_2}{\sqrt{2}x_1^2 + 2x_1x_2} + 5 \le 0 \\
-  & g_4 = 0{,}1 - x_1 \le 0,\quad g_5 = x_1 - 5 \le 0,\quad
-    g_6 = 0{,}1 - x_2 \le 0,\quad g_7 = x_2 - 5 \le 0
-\end{align*}
-O ponto inicial sugerido, $\mathbf{x}_0 = (1, 3)$, é factível
-($g_1 = -8{,}09$, $g_2 = -16{,}19$, $g_3 = -3{,}09$), o que permite
-usá-lo também na Penalidade Interior.
+Neste problema, as variáveis de decisão são as áreas das seções
+transversais das barras. Como as duas barras externas são iguais
+($A_1 = A_3$), consideramos apenas $x_1 = A_1$ e $x_2 = A_2$. O peso a ser
+minimizado~\eqref{eq:1a} é proporcional ao volume de material: cada barra
+externa, inclinada, é $\sqrt{2}$ vezes mais comprida que a central e há
+duas delas, por isso, cada unidade de área em $x_1$ tem um peso equivalente a
+$2\sqrt{2} \approx 2{,}83$ vezes o de $x_2$. Em contrapartida,
+áreas menores concentram a mesma carga em menos material. É isso que as
+restrições controlam: \eqref{eq:1b} e~\eqref{eq:1c} impedem que a tensão
+nas barras 1 e 2 passe de 20, \eqref{eq:1d} exige que a barra 3 trabalhe
+com pelo menos 5 de tensão e~\eqref{eq:1e} limita as áreas. Com $P = 20$,
+o problema fica
+\begin{align}
+  \min\ & f(x_1, x_2) = (2\sqrt{2})\,x_1 + x_2 \tag{1a}\label{eq:1a} \\
+  \text{sujeito a:}\ & P\,\frac{x_2 + x_1\sqrt{2}}{x_1^2\sqrt{2} + 2x_1x_2} \le 20 \tag{1b}\label{eq:1b} \\
+  & P\,\frac{1}{x_1 + x_2\sqrt{2}} \le 20 \tag{1c}\label{eq:1c} \\
+  & -P\,\frac{x_2}{x_1^2\sqrt{2} + 2x_1x_2} \le -5 \tag{1d}\label{eq:1d} \\
+  & 0{,}1 \le x_1, x_2 \le 5 \tag{1e}\label{eq:1e}
+\end{align}
+Para usar a biblioteca, escrevemos todas as restrições na forma
+$g_i(\mathbf{x}) \le 0$
+(por exemplo, $g_2 = P/(x_1 + x_2\sqrt{2}) - 20$ e $g_4 = 0{,}1 - x_1$), de
+modo que um ponto é factível quando todos os $g_i$ são negativos ou nulos,
+e uma restrição está \emph{ativa} quando $g_i = 0$, isto é, quando a barra
+correspondente trabalha exatamente no seu limite.
 
-\subsection{Configuração}
+\subsection{Métodos e configuração}
+\label{sec:p1-metodos}
 
-\begin{table}[h]
+Nos três métodos, a cada iteração $k$ minimiza-se, a partir do ponto atual
+$\mathbf{x}_k$, uma função modificada $F(\mathbf{x}, u_k)$, e depois o
+parâmetro que controla o peso da penalidade é atualizado por
+\begin{equation}
+  u_{k+1} = \alpha\, u_k ,
+  \label{eq:atualizacao}
+\end{equation}
+A diferença entre eles está na forma de $F$ e no sentido em que $u$ varia \cite{slidesU4}.
+
+\paragraph{Penalidade Interior.} Na classe \texttt{PenalidadeInterior}
+\cite{otimo}, a função usada é
+\begin{equation}
+  F(\mathbf{x}, u) = f(\mathbf{x}) - u \sum_{i} \frac{1}{g_i(\mathbf{x})} ,
+  \label{eq:interior}
+\end{equation}
+cujo segundo termo cresce sem limite quando algum $g_i$ se aproxima de
+zero. Ele funciona como uma barreira que impede o ponto de sair da região
+factível (os slides também apresentam a barreira $-u\log[-g(\mathbf{x})]$,
+mas a forma $1/g$ é a mais usada na prática \cite[slide~23]{slidesU4}).
+Como o ótimo costuma estar sobre a fronteira, onde alguma barra trabalha no
+limite, é necessário enfraquecer a barreira ($0 < \alpha < 1$), e o ponto
+inicial precisa ser factível.
+
+\paragraph{Penalidade Exterior.} Na classe \texttt{PenalidadeExterior}
+\cite{otimo}, a lógica é oposta: apenas as violações são penalizadas:
+\begin{equation}
+  F(\mathbf{x}, u) = f(\mathbf{x}) + u \sum_{i} \max\left[0, g_i(\mathbf{x})\right]^2
+  + u \sum_{j} h_j(\mathbf{x})^2 ,
+  \label{eq:exterior}
+\end{equation}
+em que o termo referente às igualdades $h_j$ só aparece no Problema 2. Com $u$
+pequeno, ainda ``compensa'' violar um pouco as restrições. Por isso, o método
+se aproxima do ótimo por fora e só chega a ele quando $u \to \infty$
+($\alpha > 1$), como no exemplo $x = 3 - 1/(2u)$ dos slides
+\cite[slide~18]{slidesU4}, pagando com mau condicionamento e precisão
+final limitada \cite[slide~27]{slidesU4}.
+
+\paragraph{Lagrangeano Aumentado.} Esse método parte da observação de que, na
+Penalidade Exterior, o produto $u\,h(\mathbf{x})$ converge para o
+multiplicador de Lagrange $\lambda^*$ quando $u \to \infty$
+\cite[slides~30--33]{slidesU4}. O multiplicador mede o quanto uma
+restrição ``custa'' para a função-objetivo no ótimo e só é diferente de zero
+nas restrições ativas. Assim, em vez de levar $u$ ao infinito, o método
+estima os multiplicadores diretamente. Na classe
+\texttt{LagrangeanoAumentado} \cite{otimo,revisao}, a função é
+\begin{equation}
+  F(\mathbf{x}, u, \boldsymbol{\mu}, \boldsymbol{\lambda}) = f(\mathbf{x})
+  + \sum_{i} \mu_i\, g_i(\mathbf{x}) + u \sum_{i} \max\left[0, g_i(\mathbf{x})\right]^2
+  + \sum_{j} \lambda_j\, h_j(\mathbf{x}) + u \sum_{j} h_j(\mathbf{x})^2 ,
+  \label{eq:la}
+\end{equation}
+e, após cada minimização, os multiplicadores são corrigidos por
+\begin{equation}
+  \mu_i \leftarrow \mu_i + u \max\left[g_i(\mathbf{x}), -\frac{\mu_i}{u}\right],
+  \qquad
+  \lambda_j \leftarrow \lambda_j + u\, h_j(\mathbf{x}) ,
+  \label{eq:multiplicadores}
+\end{equation}
+Isso permite aumentar $u$ de forma suave e partir de um ponto infactível,
+ainda assim satisfazendo as restrições com boa precisão
+\cite[slide~36]{slidesU4}.
+
+\paragraph{Configuração.} Todos os métodos partiram do ponto sugerido,
+$\mathbf{x}_0 = (1, 3)$, que é factível, com os valores padrão de $u_0$ e
+$\alpha$ da biblioteca (Tabela~\ref{tab:p1-config}). Na Penalidade
+Interior, a função-objetivo retorna $+\infty$ fora da região factível,
+porque, nesse caso, o termo $-u/g_i$ de~\eqref{eq:interior} muda de sinal e o
+Nelder-Mead passava a aceitar pontos além da barreira. A biblioteca encerra a Penalidade Interior quando
+$\|\mathbf{x}_k - \mathbf{x}_{k-1}\| < \varepsilon$ e os outros dois
+métodos quando $\|\mathbf{x}_k - \mathbf{x}_{k-4}\| < \varepsilon$
+\cite{otimo}; usamos $\varepsilon = 10^{-5}$ e um limite de $10^5$
+avaliações.
+
+\begin{table}[!htbp]
 \centering
-\caption{Configuração dos métodos na Questão 1.}
-\label{tab:q1-config}
+\caption{Configuração dos métodos no Problema 1.}
+\label{tab:p1-config}
 \begin{tabular}{lccc}
 \toprule
  & Pen. Interior & Pen. Exterior & Lagr. Aumentado \\
@@ -102,21 +206,30 @@ Penalidade inicial $u_0$ & 1 & 1 & 1 \\
 Fator de atualização $\alpha$ & 0{,}5 & 1{,}5 & 1{,}2 \\
 Multiplicadores iniciais & -- & -- & $\boldsymbol{\mu}_0 = \mathbf{0}$ \\
 Precisão $\varepsilon$ & $10^{-5}$ & $10^{-5}$ & $10^{-5}$ \\
-Método irrestrito & Nelder-Mead & Nelder-Mead & Nelder-Mead \\
 \bottomrule
 \end{tabular}
 \end{table}
 
 \subsection{Resultados}
 
-\begin{table}[h]
+A Tabela~\ref{tab:p1-resultados} apresenta os resultados. Como referência,
+consideramos o ponto $\mathbf{x}^* = \left(\frac{3+\sqrt{3}}{6}, \frac{1}{\sqrt{6}}\right)$,
+que satisfaz as \emph{condições de Karush-Kuhn-Tucker} (KKT), uma versão
+da condição ``gradiente nulo no ótimo'' para problemas com restrições.
+Nesse ponto, apenas~\eqref{eq:1b} está ativa, com multiplicador
+$\mu_1 \approx 0{,}132$. As
+Figuras~\ref{fig:p1-trajetorias} e~\ref{fig:p1-convergencia} mostram o
+caminho percorrido por cada método; elas são geradas pelo próprio
+\texttt{questao1.py}, com a biblioteca \texttt{matplotlib}.
+
+\begin{table}[!htbp]
 \centering
-\caption{Resultados da Questão 1. Iterações = número de subproblemas
-irrestritos resolvidos; avaliações = avaliações da função penalizada.}
-\label{tab:q1-resultados}
+\caption{Resultados do Problema 1. ``Iterações'' é o número de problemas
+irrestritos resolvidos; ``avaliações'', o número de cálculos da função
+penalizada.}
+\label{tab:p1-resultados}
 % Valores copiados da saída do script. Atualize com a execução final no seu
 % computador: no Nelder-Mead, versões diferentes do numpy mudam as últimas casas.
-
 \begin{tabular}{lcccccc}
 \toprule
 Método & $x_1$ & $x_2$ & $f(\mathbf{x})$ & $\max_i g_i(\mathbf{x})$ & Iterações & Avaliações \\
@@ -130,93 +243,133 @@ Referência (KKT) & 0{,}788675 & 0{,}408248 & 2{,}638958 & 0 & -- & -- \\
 \end{tabular}
 \end{table}
 
-% Referência: no ótimo apenas g1 está ativa. Resolvendo as condições de KKT
-% com g1 = 0 obtém-se x* = ((3+sqrt(3))/6, 1/sqrt(6)), f* = 2,638958 e
-% multiplicador mu1 = 0,1319 > 0 (verificado numericamente).
-
-\begin{figure}[h]
+\begin{figure}[!htbp]
 \centering
-\includegraphics[width=\textwidth]{q1_trajetorias.pdf}
-\caption{Região factível (cinza), curvas de nível de $f$, fronteiras das
-restrições (1b)--(1d) e sequência $\mathbf{x}_k$ gerada por cada método.
-À direita, detalhe próximo ao ótimo.}
-\label{fig:q1-trajetorias}
-\end{figure}
+\includegraphics[width=0.72\textwidth]{q1_trajetorias.pdf}
+\caption{Região factível (em cinza), curvas de nível de $f$, fronteiras de
+\eqref{eq:1b}--\eqref{eq:1d} e pontos $\mathbf{x}_k$ de cada método. À
+direita, detalhe próximo ao ótimo.}
+\label{fig:p1-trajetorias}
 
-\begin{figure}[h]
-\centering
-\includegraphics[width=\textwidth]{q1_convergencia.pdf}
-\caption{Evolução de $f(\mathbf{x}_k)$ e de $\max_i g_i(\mathbf{x}_k)$
-(escala simétrica logarítmica). Valores negativos indicam pontos
-factíveis.}
-\label{fig:q1-convergencia}
+\vspace{3mm}
+\includegraphics[width=0.72\textwidth]{q1_convergencia.pdf}
+\caption{Evolução de $f(\mathbf{x}_k)$ e de $\max_i g_i(\mathbf{x}_k)$. À
+direita, a escala logarítmica simétrica mostra valores positivos e
+negativos de ordens de grandeza diferentes; abaixo de zero, o ponto é
+factível.}
+\label{fig:p1-convergencia}
 \end{figure}
 
 \subsection{Discussão}
 
-% TODO: escrever a discussão. Pontos observados nos resultados:
-% - Os três métodos chegam ao mesmo ótimo, com apenas g1 (1b) ativa.
-% - A Penalidade Interior aproxima o ótimo por dentro da região factível
-%   (max g < 0) e a Exterior e o LA por fora (max g > 0), como na teoria.
-% - A Penalidade Interior precisou de mais iterações: com a barreira 1/g, a
-%   distância ao ótimo cai lentamente com u (ver exemplo dos slides,
-%   x* = 3 + sqrt(u)).
-% - O LA convergiu em menos iterações, com menor violação e maior precisão,
-%   porque não precisa levar u ao infinito: os multiplicadores fazem a
-%   correção.
-% - Comentar a trajetória da Figura 1 (PE e LA "saltam" para perto do ótimo
-%   já na primeira iteração; PI desce ao longo da fronteira de (1b)).
+Os três métodos chegaram ao mesmo projeto, com áreas $x_1 \approx 0{,}789$
+e $x_2 \approx 0{,}408$. Esse resultado diz bastante sobre a estrutura:
+embora cada unidade de área nas barras externas pese quase três vezes mais,
+elas ficaram com quase o dobro da área da barra central, porque a barra
+1 sustenta a maior parte da carga, e sua tensão~\eqref{eq:1b} fica
+exatamente no limite de 20. As demais exigências sobram com folga,
+já que a barra 2 trabalha a cerca de 14{,}6 (73\% do limite) e a barra 3 a
+5{,}36, um pouco acima do mínimo de 5. O multiplicador $\mu_1 \approx
+0{,}132$ também tem uma leitura prática: ele indica que cada unidade a mais
+na tensão admissível da barra 1 reduziria o peso ótimo em cerca de 0{,}132,
+o que equivale a dizer que um material 10\% mais resistente na barra 1
+permitiria uma treliça cerca de 9\% mais leve, já que, com
+apenas~\eqref{eq:1b} ativa, as áreas ótimas são proporcionais a $P/20$.
+
+Cada método chegou ao ótimo pelo lado previsto pela teoria, o que tem
+consequências práticas para quem vai usar o resultado. A Penalidade
+Interior desce ao longo da fronteira de~\eqref{eq:1b} sem cruzá-la
+(Figura~\ref{fig:p1-trajetorias}) e entrega um projeto que pode ser
+construído como está, com peso apenas 0{,}0012\% acima do ótimo. Já a
+Penalidade Exterior e o Lagrangeano Aumentado chegam perto do ótimo na
+primeira iteração, mas terminam com uma violação minúscula. Isso significa
+que a barra 1 trabalharia um pouco acima de 20; isso é irrelevante diante dos
+coeficientes de segurança usados em projeto, mas exige arredondar a
+solução para o lado seguro antes de adotá-la.
+
+Quanto ao custo computacional, a Penalidade Interior foi a mais lenta
+(28 iterações). Isso acontece porque, com a barreira $1/g_i$, a distância
+até o ótimo cai apenas com $\sqrt{u}$, como no exemplo $x = 3 + \sqrt{u}$ dos slides
+\cite[slide~25]{slidesU4}, de modo que aproximar 10 vezes mais exige
+reduzir $u$ 100 vezes. A Penalidade Exterior precisou de 20 iterações e
+terminou com $u \approx 1{,}5^{19} \approx 2200$, valor que deixa a função
+mal condicionada sem eliminar a violação, enquanto o Lagrangeano Aumentado
+convergiu em 12 iterações com $u \approx 1{,}2^{11} \approx 7{,}4$, porque o
+multiplicador $\mu_1$ faz a correção que a Exterior só obteria com $u$
+muito grande. Esses números, porém, valem apenas para a configuração
+testada, pois dependem de $\mathbf{x}_0$, $u_0$, $\alpha$ e da precisão
+do Nelder-Mead; além disso, as condições de KKT indicam um candidato a
+ótimo local e, como não verificamos a convexidade do problema, não podemos
+afirmar apenas com esses testes que não exista outro projeto melhor.
 
 % =============================================================================
-\section{Questão 2: despacho econômico}
+\section{Problema 2: despacho econômico}
+\label{sec:problema2}
 % =============================================================================
 
 \subsection{Formulação}
 
-Com $\mathbf{P} = (P_1, P_2, P_3)$ em MW e
-$PL(\mathbf{P}) = \mathbf{P}^\top B\, \mathbf{P}$:
-\begin{align*}
-  \min\ & f(\mathbf{P}) = \sum_{i=1}^{3} C_i(P_i) \\
-  \text{s.a.}\ & h(\mathbf{P}) = P_1 + P_2 + P_3 - 850 - PL(\mathbf{P}) = 0 \\
-  & 150 - P_1 \le 0,\quad P_1 - 600 \le 0 \\
-  & 100 - P_2 \le 0,\quad P_2 - 400 \le 0 \\
-  & \phantom{1}50 - P_3 \le 0,\quad P_3 - 200 \le 0
-\end{align*}
-Por haver uma restrição de igualdade, a Penalidade Interior não se aplica.
+No despacho econômico, o operador do sistema precisa decidir quanto cada
+uma das três unidades geradoras deve produzir para atender a uma demanda de
+850~MW, gastando o mínimo possível. Com as potências $P_i$ em MW e os custos
+$C_1 = 0{,}15P_1^2 + 38P_1 + 756$, $C_2 = 0{,}1P_2^2 + 46P_2 + 451$ e
+$C_3 = 0{,}25P_3^2 + 40P_3 + 1049$, em R\$/h, o problema é
+\begin{align}
+  \min\ & f(P_1, P_2, P_3) = C_1(P_1) + C_2(P_2) + C_3(P_3) \tag{2a}\label{eq:2a} \\
+  \text{sujeito a:}\ & P_1 + P_2 + P_3 = 850 + PL \tag{2b}\label{eq:2b} \\
+  & 150 \le P_1 \le 600 \tag{2c}\label{eq:2c} \\
+  & 100 \le P_2 \le 400 \tag{2d}\label{eq:2d} \\
+  & \phantom{1}50 \le P_3 \le 200 \tag{2e}\label{eq:2e}
+\end{align}
+em que~\eqref{eq:2b} representa o \emph{balanço de potência}. Como parte
+da energia se perde nas linhas de transmissão, a geração precisa cobrir a
+demanda e também essas perdas, que dependem da produção de cada unidade:
+\begin{equation}
+  PL = \sum_{i=1}^{3} \sum_{j=1}^{3} P_i\, B_{ij}\, P_j ,
+  \qquad
+  B = \begin{bmatrix}
+    0{,}000049 & 0{,}000014 & 0{,}000015 \\
+    0{,}000014 & 0{,}000045 & 0{,}000016 \\
+    0{,}000015 & 0{,}000016 & 0{,}000039
+  \end{bmatrix} . \tag{3--4}\label{eq:3}
+\end{equation}
+Já as restrições~\eqref{eq:2c}--\eqref{eq:2e} representam a faixa de
+operação de cada unidade e são escritas como desigualdades $g_i(\mathbf{P}) \le 0$, enquanto~\eqref{eq:2b},
+diferentemente do Problema 1, é uma \emph{igualdade}, escrita como
+$h(\mathbf{P}) = P_1 + P_2 + P_3 - 850 - PL(\mathbf{P}) = 0$.
 
-\subsection{Configuração}
+\subsection{Métodos e configuração}
 
-O enunciado não sugere ponto inicial. Foi usado o centro dos limites,
-$\mathbf{P}_0 = (375, 250, 125)$~MW, que é infactível
-($P_1 + P_2 + P_3 = 750$~MW, abaixo da demanda).
-
-\begin{table}[h]
-\centering
-\caption{Configuração dos métodos na Questão 2.}
-\label{tab:q2-config}
-\begin{tabular}{lcc}
-\toprule
- & Pen. Exterior & Lagr. Aumentado \\
-\midrule
-Ponto inicial $\mathbf{P}_0$ (MW) & $(375, 250, 125)$ & $(375, 250, 125)$ \\
-Penalidade inicial $u_0$ & 1 & 1 \\
-Fator de atualização $\alpha$ & 1{,}5 & 1{,}2 \\
-Multiplicadores iniciais & -- & $\lambda_0 = 0$, $\boldsymbol{\mu}_0 = \mathbf{0}$ \\
-Precisão $\varepsilon$ (MW) & $10^{-5}$ & $10^{-5}$ \\
-Método irrestrito & Nelder-Mead & Nelder-Mead \\
-\bottomrule
-\end{tabular}
-\end{table}
+Usamos a Penalidade Exterior~\eqref{eq:exterior} e o Lagrangeano
+Aumentado~\eqref{eq:la}, também implementados na biblioteca
+\texttt{otimo.py}
+\cite{otimo}, e não a Penalidade Interior, porque uma barreira precisa de
+um ``interior'' onde os pontos fiquem afastados da fronteira, e uma
+igualdade não tem interior: todo ponto que a satisfaz está exatamente
+sobre ela \cite[slide~24]{slidesU4}. Assim, o balanço de potência é representado
+pelo termo $u\,h(\mathbf{P})^2$, que penaliza tanto a falta quanto o excesso de
+geração, e, no Lagrangeano Aumentado, também pelo termo
+$\lambda\,h(\mathbf{P})$, cujo multiplicador pode ser positivo ou
+negativo, já que a igualdade precisa valer nos dois sentidos. A
+configuração é a mesma do Problema 1 (Tabela~\ref{tab:p1-config}), com
+$\lambda_0 = 0$ e $\varepsilon = 10^{-5}$~MW, e só o ponto inicial muda:
+como o enunciado não sugere um, escolhemos o centro dos limites,
+$\mathbf{P}_0 = (375,\allowbreak\ 250,\allowbreak\ 125)$~MW, que gera
+apenas 750~MW e é, portanto, infactível, o que não atrapalha nenhum dos
+dois métodos.
 
 \subsection{Resultados}
 
-\begin{table}[h]
+Os resultados estão na Tabela~\ref{tab:p2-resultados} e na
+Figura~\ref{fig:p2-convergencia}, gerada da mesma forma que no Problema 1,
+a partir dos dados do \texttt{questao2.py}.
+
+\begin{table}[!htbp]
 \centering
-\caption{Resultados da Questão 2 (potências e perdas em MW, custo em R\$/h).}
-\label{tab:q2-resultados}
+\caption{Resultados do Problema 2 (potências e perdas em MW, custo em R\$/h).}
+\label{tab:p2-resultados}
 % Valores copiados da saída do script. Atualize com a execução final no seu
 % computador: no Nelder-Mead, versões diferentes do numpy mudam as últimas casas.
-
 \small
 \setlength{\tabcolsep}{4pt}
 \begin{tabular}{lcccccccc}
@@ -229,33 +382,121 @@ Lagr. Aumentado & 294{,}8498 & 399{,}3147 & 175{,}5658 & 19{,}7304 & 75542{,}93 
 \end{tabular}
 \end{table}
 
-\begin{figure}[h]
+\begin{figure}[!htbp]
 \centering
-\includegraphics[width=\textwidth]{q2_convergencia.pdf}
-\caption{Evolução do custo de geração e da violação máxima das restrições
-ao longo das iterações.}
-\label{fig:q2-convergencia}
+\includegraphics[width=0.72\textwidth]{q2_convergencia.pdf}
+\caption{Evolução do custo de geração e da maior violação entre as
+restrições (em escala logarítmica) ao longo das iterações.}
+\label{fig:p2-convergencia}
 \end{figure}
 
 \subsection{Discussão}
 
-% TODO: escrever a discussão. Pontos observados nos resultados:
-% - Os dois métodos chegam à mesma distribuição de geração (diferença da
-%   ordem de 0,002 MW) e ao mesmo custo, 75542,93 R$/h.
-% - A geração total é 869,73 MW = 850 MW de demanda + 19,73 MW de perdas.
-% - Nenhum limite de geração fica ativo (P2 = 399,31 MW, próximo mas abaixo
-%   de 400 MW); só o balanço de potência (2b) está ativo.
-% - Interpretação: as unidades 1 e 3 têm custo incremental menor no início;
-%   a unidade 2 tem o menor coeficiente quadrático e por isso assume mais carga.
-% - O LA precisou de cerca de metade das iterações e avaliações da PE e
-%   atingiu violação menor (Figura 3): a violação cai mais rápido porque o
-%   multiplicador lambda corrige o balanço sem precisar de u muito grande.
-% - Na PE, a violação cai na proporção de 1/u (reta no gráfico em escala log).
+Os dois métodos chegaram à mesma configuração de operação, com custo de
+75\,542{,}93~R\$/h, ou cerca de 1{,}8 milhão de reais por dia. Desse total gerado, 19{,}73~MW (2{,}3\% da demanda) são perdidos na
+transmissão, e
+nenhum limite operacional ficou ativo, embora a unidade 2 tenha ficado a
+menos de 1~MW do seu máximo; isso significa que um aumento de demanda de
+apenas alguns MW já levaria essa unidade ao limite, e a partir daí o
+restante teria de vir só das unidades 1 e 3, encarecendo mais rápido cada
+MW adicional.
+
+Essa divisão é explicada pelo \emph{custo incremental},
+$dC_i/dP_i = 2a_iP_i + b_i$, que representa o custo de produzir um MW adicional em
+cada unidade: a unidade 2 começa mais cara ($b_2 = 46$), mas seu custo
+cresce mais devagar ($a_2 = 0{,}1$), por isso assume a maior parte da
+carga. No ótimo, o custo de entregar um MW a mais \emph{na carga} deve ser
+o mesmo em todas as unidades \cite{alfarsi2015}, ou seja, descontadas as
+perdas, a razão $(dC_i/dP_i)/(1 - \partial PL/\partial P_i)$ deve ser
+igual para $i = 1, 2, 3$, e de fato ela vale cerca de 132{,}46~R\$/MWh nas
+três. Esse valor é o custo marginal do sistema, isto é, quanto o custo
+total sobe se a demanda aumentar em 1~MW, e é exatamente o que o
+multiplicador $\lambda$ do Lagrangeano Aumentado estima; avaliadas por ele,
+as perdas custam algo em torno de 2\,600~R\$/h. Ainda assim, essas
+conclusões valem para o modelo do enunciado, já que a operação real inclui
+limites de rampa, reserva, emissões e perdas mais detalhadas
+\cite{marzbani2024}.
+
+Na prática, a precisão dos dois métodos é equivalente, já que uma violação
+de $10^{-6}$~MW (cerca de 1~W) não tem significado operacional. A diferença
+entre eles está no esforço computacional. O Lagrangeano Aumentado precisou de 24 iterações e
+cerca de 4\,500 avaliações, metade do que a Penalidade Exterior exigiu, e
+a Figura~\ref{fig:p2-convergencia} mostra o motivo: na Exterior, a
+violação cai a uma taxa constante em escala logarítmica, porque é
+proporcional a $1/u$, e para atingir a precisão pedida o parâmetro chegou a
+$u \approx 1{,}5^{44} \approx 6\times10^{7}$, ao passo que no Lagrangeano
+Aumentado o multiplicador corrige o balanço e a violação despenca em
+poucas iterações, com $u$ final de apenas $1{,}2^{23} \approx 66$.
 
 % =============================================================================
 \section{Conclusão}
+\label{sec:conclusao}
 % =============================================================================
 
-% TODO
+Nos dois problemas, todos os métodos chegaram à mesma solução, confirmada
+por critérios independentes dos algoritmos (as condições de KKT na treliça e
+a igualdade dos custos incrementais no despacho). Interpretando o problema fisicamente, é possível dizer que a treliça é limitada só pela tensão da barra 1,
+e o despacho só pelo balanço de potência. Além disso, os multiplicadores
+mostraram que a resposta vai além do ponto ótimo, pois indicam quanto se
+ganharia relaxando cada limite, como um material mais resistente na treliça
+ou uma demanda menor no sistema elétrico.
+
+Entre os métodos, o principal compromisso está entre a garantia de
+factibilidade e a eficiência. A Penalidade Interior entrega pontos sempre factíveis, útil
+quando qualquer iteração precisa ser utilizável, mas exige ponto inicial
+factível, não trata igualdades e foi a mais lenta; a Exterior aceita
+qualquer ponto inicial, mas só alcança precisão com $u$ muito grande,
+pagando com mau condicionamento e mais iterações. O Lagrangeano Aumentado
+combinou o melhor dos dois mundos nos dois problemas, com menos iterações e
+$u$ moderado, e por isso seria nossa escolha padrão, tendo como ressalva que suas
+soluções também ficam ligeiramente fora da região factível e que os números
+de iterações dependem da configuração escolhida.
+
+% =============================================================================
+\begin{thebibliography}{9}
+% =============================================================================
+
+\bibitem{alfarsi2015}
+F.~N. Al Farsi, M.~H. Albadi, N.~Hosseinzadeh e A.~H. Al Badi.
+Economic dispatch in power systems.
+In \emph{2015 IEEE 8th GCC Conference \& Exhibition}, p.~1--6. IEEE, 2015.
+
+\bibitem{marzbani2024}
+F.~Marzbani e A.~Abdelfatah.
+Economic dispatch optimization strategies and problem formulation: a
+comprehensive review.
+\emph{Energies}, 17(3):550, 2024.
+
+\bibitem{rao2019}
+S.~S. Rao.
+\emph{Engineering Optimization: Theory and Practice}.
+John Wiley \& Sons, 2019.
+
+\bibitem{sandgren1988}
+E.~Sandgren.
+Nonlinear integer and discrete programming in mechanical design.
+In \emph{ASME IDETC/CIE}, v.~26584, p.~95--105, 1988.
+
+\bibitem{slidesU3}
+J.~A. Ramírez \emph{et al.}
+\emph{Métodos Numéricos para Otimização Irrestrita}.
+Slides de aula, ELE077, DEE/UFMG.
+
+\bibitem{slidesU4}
+J.~A. Ramírez \emph{et al.}
+\emph{Métodos Numéricos para Otimização Restrita}.
+Slides de aula, ELE077, DEE/UFMG.
+
+\bibitem{revisao}
+L.~Batista.
+\emph{Revisão: Métodos Irrestritos e Restritos}.
+Slides de aula, ELE077, DEE/UFMG, 2026.
+
+\bibitem{otimo}
+A.~Batista.
+\texttt{otimo.py}: Biblioteca de Otimização Numérica, v.~1.0.
+Moodle da disciplina ELE077, DEE/UFMG, 2025.
+
+\end{thebibliography}
 
 \end{document}
